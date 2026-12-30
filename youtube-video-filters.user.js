@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         YouTube · Filtri video
 // @namespace    kevin.youtube.video-filters
-// @version      1.0.0
+// @version      1.1.0
 // @description  Filtra i video e le dirette di un canale per periodo e accesso, senza ricaricare la pagina.
 // @match        https://www.youtube.com/*
 // @run-at       document-start
@@ -353,69 +353,144 @@
 
   // --- Interfaccia isolata da contenuto, CSS e MutationObserver di YouTube ---
   const CSS = `
-    :host { all:initial; position:fixed; z-index:2030; inset:66px 16px auto auto;
-      color-scheme:light; --bg:#fff; --surface:#f3f5f7; --border:#dce1e6; --fg:#17202a;
-      --muted:#586570; --accent:#176d91; --active:#e3f2f7; --hover:#e9edf0; --shadow:#0002;
-      font:13px/1.35 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-      color:var(--fg); box-sizing:border-box; }
-    :host([data-theme="dark"]) { color-scheme:dark; --bg:#191c20; --surface:#24282e;
-      --border:#393f47; --fg:#f0f3f5; --muted:#aeb7c0; --accent:#8ed6ef;
-      --active:#263e49; --hover:#2e343b; --shadow:#0007; }
-    :host([hidden]) {display:none!important}
-    *,*::before,*::after { box-sizing:border-box; }
+    :host {
+      all:initial; position:fixed; z-index:2030; inset:66px 16px auto auto;
+      color-scheme:light;
+      /* Catppuccin Latte */
+      --bg:#eff1f5; --mantle:#e6e9ef; --crust:#dce0e8;
+      --surface:#fff; --border:#bcc0cc; --fg:#4c4f69; --muted:#6c6f85;
+      --accent:#8839ef; --accent-text:#7627d6; --on-accent:#fff; --accent-soft:#e9ddf9; --active:#e8dcfb;
+      --hover:#e6e9ef; --row-selected:#f8f6fc; --track:#dce0e8; --shadow:#4c4f6926;
+      font:13px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+      color:var(--fg); box-sizing:border-box;
+    }
+    :host([data-theme="dark"]) {
+      color-scheme:dark;
+      /* Catppuccin Mocha */
+      --bg:#1e1e2e; --mantle:#181825; --crust:#11111b;
+      --surface:#262637; --border:#45475a; --fg:#cdd6f4; --muted:#a6adc8;
+      --accent:#cba6f7; --accent-text:#cba6f7; --on-accent:#1e1e2e; --accent-soft:#322b45; --active:#3d3053;
+      --hover:#313244; --row-selected:#2a263b; --track:#45475a; --shadow:#11111b9c;
+    }
+    :host([hidden]), .panel[hidden] {display:none!important}
+    *,*::before,*::after {box-sizing:border-box}
     button,input {font:inherit}
-    button {cursor:pointer;color:var(--fg);border:1px solid var(--border);background:var(--surface);
-      border-radius:8px;min-height:32px;padding:5px 10px;display:inline-flex;align-items:center;
-      justify-content:center;gap:6px;white-space:nowrap;line-height:1.15;}
-    button:hover {background:var(--hover)}
-    button:focus-visible, input:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
-    button[aria-pressed="true"],button[data-active="true"] {background:var(--active);color:var(--accent);border-color:var(--accent);font-weight:650}
-    button:disabled {opacity:.5;cursor:default}
-    button.primary {background:var(--accent);color:var(--bg);border-color:transparent;font-weight:650}
-    button.primary:hover:not(:disabled) {filter:brightness(.93)}
-    .launch {display:flex;margin-left:auto;border-radius:20px;min-height:38px;box-shadow:0 3px 14px var(--shadow);
-      background:var(--bg);padding:7px 12px;font-weight:650;}
+    button {
+      cursor:pointer; color:var(--fg); border:1px solid var(--border);
+      background:var(--surface); border-radius:9px; min-height:34px;
+      padding:6px 10px; display:inline-flex; align-items:center;
+      justify-content:center; gap:6px; white-space:nowrap; line-height:1.2;
+      font-weight:550; transition:background .15s ease,border-color .15s ease,color .15s ease;
+    }
+    button:hover:not(:disabled) {background:var(--hover);border-color:var(--accent)}
+    button:focus-visible,input:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+    button:disabled {opacity:.48;cursor:default}
+    button.primary {background:var(--accent);color:var(--on-accent);border-color:transparent;font-weight:750}
+    button.primary:hover:not(:disabled) {background:var(--accent);border-color:transparent;filter:brightness(.93)}
+    .launch {
+      display:flex; margin-left:auto; border-radius:999px; min-height:42px;
+      box-shadow:0 6px 24px var(--shadow); background:var(--bg); padding:8px 13px;
+      font-weight:700; gap:8px;
+    }
+    .launch > svg {color:var(--accent)}
     .launch[aria-expanded="true"] {display:none}
-    .dot {width:7px;height:7px;border-radius:50%;background:var(--accent);display:none}
+    .launch .count:not(:empty) {padding:3px 7px;border:1px solid var(--border);border-radius:999px;background:var(--mantle)}
+    .dot {width:7px;height:7px;border-radius:50%;background:var(--accent);display:none;box-shadow:0 0 0 3px var(--accent-soft)}
     .dot.on {display:inline-block}
-    .panel {width:min(354px,calc(100vw - 32px));max-height:calc(100vh - 82px);display:flex;flex-direction:column;
-      background:var(--bg);border:1px solid var(--border);border-radius:14px;box-shadow:0 10px 38px var(--shadow),0 2px 6px var(--shadow);overflow:hidden}
-    .panel[hidden] {display:none}
-    header {padding:14px 14px 11px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--border)}
-    header .title {font-size:16px;font-weight:700;letter-spacing:-.25px}
-    .sub {font-size:12px;color:var(--muted);margin-top:3px;font-variant-numeric:tabular-nums}
-    .icon {width:32px;height:32px;padding:0;flex-shrink:0;background:transparent}
+    .panel {
+      width:min(374px,calc(100vw - 32px)); max-height:calc(100vh - 82px);
+      display:flex; flex-direction:column; background:var(--bg);
+      border:1px solid var(--border); border-radius:18px;
+      box-shadow:0 16px 48px var(--shadow),0 3px 9px var(--shadow);
+      overflow:hidden;
+    }
+    @supports(height:100dvh) {.panel {max-height:calc(100dvh - 82px)}}
+    header {
+      padding:15px 16px 12px; border-bottom:1px solid var(--border);
+      background:linear-gradient(125deg,var(--accent-soft),var(--bg) 75%);
+    }
+    .head-row {display:flex;align-items:center;gap:11px}
+    .head-symbol {
+      display:grid;place-items:center;flex:none;width:38px;height:38px;
+      border-radius:11px;background:var(--accent);color:var(--on-accent);
+    }
+    .head-symbol svg {width:20px;height:20px}
+    .head-text {flex:1;min-width:0}
+    header .title {font-size:17px;font-weight:750;letter-spacing:-.4px;line-height:1.2}
+    .sub {font-size:12px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
+    .meter {
+      display:block; appearance:none; width:100%;height:4px;margin:12px 0 0;
+      border:0;border-radius:8px;overflow:hidden;background:var(--track);color:var(--accent)
+    }
+    .meter::-moz-progress-bar {background:var(--accent);border-radius:8px}
+    .meter::-webkit-progress-bar {background:var(--track);border-radius:8px}
+    .meter::-webkit-progress-value {background:var(--accent);border-radius:8px}
+    .icon {width:32px;height:32px;padding:0;flex-shrink:0;background:transparent;border-color:transparent;color:var(--muted)}
     .icon svg {width:17px;height:17px}
-    .body {min-height:0;overflow:auto;overscroll-behavior:contain;padding:13px;scrollbar-width:thin}
-    .section {margin-bottom:14px}
-    .label {font-weight:650;margin-bottom:7px;display:flex;justify-content:space-between;align-items:center}
-    .seg {display:flex;gap:4px;padding:4px;background:var(--surface);border-radius:10px}
-    .seg button {flex:1;min-width:0;background:transparent;border-color:transparent;padding:7px 3px;font-size:12px}
-    .seg button[aria-pressed="true"] {background:var(--bg);color:var(--accent);border-color:var(--border);box-shadow:0 1px 3px var(--shadow)}
-    .count {font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted);font-weight:500}
-    .note {color:var(--muted);font-size:11.5px;margin:6px 0 0;line-height:1.45}
-    .actions {display:flex;gap:5px;margin:9px 0}
-    .actions button {flex:1;min-height:29px;font-size:12px;padding:4px 5px}
-    .period-list {border:1px solid var(--border);border-radius:10px;overflow:hidden}
-    .group-head {padding:7px 10px 5px;font-size:11px;font-weight:650;color:var(--muted);background:var(--surface)}
-    .item {display:flex;align-items:center;gap:7px;min-height:34px;padding:2px 8px 2px 10px;border-top:1px solid var(--border)}
-    .item:first-child {border-top:0}
-    .item:hover {background:var(--surface)}
-    .item label {display:flex;align-items:center;gap:8px;flex:1;min-width:0;cursor:pointer;padding:5px 0}
-    .item input {width:15px;height:15px;margin:0;accent-color:var(--accent);flex-shrink:0}
-    .item label .name {flex:1}
-    .item .solo {font-size:11px;padding:2px 7px;min-height:25px;border-color:transparent;background:transparent;color:var(--accent)}
-    .item .solo:hover {border-color:var(--border);background:var(--bg)}
-    .notice {padding:10px;background:var(--surface);border-radius:8px;color:var(--muted);font-size:12px;line-height:1.45;margin-top:8px}
-    footer {padding:11px 13px 12px;border-top:1px solid var(--border);background:var(--bg)}
-    .load-actions {display:flex;gap:6px}
-    .load-actions button {flex:1;font-size:12px}
-    .footnote {font-size:11px;color:var(--muted);margin-top:7px;line-height:1.45}
-    .status {font-size:12px;color:var(--accent);margin-bottom:7px;font-weight:550}
+    .body {
+      min-height:0;overflow:auto;overscroll-behavior:contain;padding:15px 15px 16px;
+      scrollbar-width:thin;scrollbar-color:var(--border) transparent
+    }
+    .section {margin-bottom:20px}
+    .section:last-child {margin-bottom:0}
+    .label {
+      font-size:12px;font-weight:750;margin-bottom:8px;
+      display:flex;justify-content:space-between;align-items:center;gap:8px;
+    }
+    .seg {
+      display:flex;gap:4px;padding:4px;
+      background:var(--mantle);border:1px solid var(--border);border-radius:12px
+    }
+    .seg button {
+      flex:1;min-width:0;min-height:34px;background:transparent;border-color:transparent;
+      padding:7px 4px;font-size:12px;font-weight:600;color:var(--muted)
+    }
+    .seg button:hover:not(:disabled) {background:var(--hover);border-color:transparent;color:var(--fg)}
+    .seg button[aria-pressed="true"],.seg button[aria-pressed="true"]:hover {
+      background:var(--active);color:var(--accent-text);border-color:var(--accent);font-weight:750
+    }
+    .access-seg button {flex-direction:column;gap:3px;min-height:56px;padding:7px 3px}
+    .access-seg .count {font-size:15px;font-weight:750;line-height:1.1;color:inherit}
+    .count {font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600}
+    .note {color:var(--muted);font-size:11.5px;margin:7px 1px 0;line-height:1.5}
+    .actions {display:flex;gap:6px;margin:12px 0 9px}
+    .actions button {flex:1;min-height:30px;font-size:12px;padding:4px 5px}
+    .period-list {border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--surface)}
+    .group-head {
+      padding:8px 11px 6px;color:var(--muted);
+      font-size:10px;font-weight:750;letter-spacing:.65px;text-transform:uppercase;
+      background:var(--mantle);border-top:1px solid var(--border)
+    }
+    .group-head:first-child {border-top:0}
+    .item {
+      display:flex;align-items:center;gap:8px;min-height:38px;padding:2px 8px 2px 11px;
+      border-top:1px solid var(--border);transition:background .12s
+    }
+    .item:has(input:checked) {background:var(--row-selected)}
+    .item:hover {background:var(--hover)}
+    .item label {display:flex;align-items:center;gap:9px;flex:1;min-width:0;cursor:pointer;padding:7px 0}
+    .item input {width:16px;height:16px;margin:0;accent-color:var(--accent);flex-shrink:0;cursor:pointer}
+    .item label .name {flex:1;font-size:12px;font-weight:550;overflow-wrap:anywhere}
+    .item label:has(input:not(:checked)) .name {color:var(--muted);font-weight:450}
+    .item .count {padding:2px 7px;border-radius:6px;background:var(--mantle);border:1px solid var(--border);min-width:28px;text-align:center}
+    .item .solo {font-size:11px;padding:4px 8px;min-height:26px;border-color:transparent;background:transparent;color:var(--accent-text);font-weight:650}
+    .item .solo:hover:not(:disabled) {border-color:var(--accent);background:var(--active)}
+    .notice {padding:10px 11px;background:var(--mantle);border-left:3px solid var(--accent);border-radius:7px;color:var(--muted);font-size:12px;line-height:1.45;margin-top:9px}
+    footer {padding:12px 15px 13px;border-top:1px solid var(--border);background:var(--mantle)}
+    .load-actions {display:flex;gap:7px}
+    .load-actions button {flex:1;min-height:37px;font-size:12px}
+    .footnote {font-size:11px;color:var(--muted);margin-top:8px;line-height:1.45}
+    .status {font-size:12px;color:var(--accent-text);margin-bottom:8px;font-weight:650}
     .status:empty {display:none}
-    .link {border:0;background:transparent;color:var(--accent);padding:2px 0;min-height:0;font-size:12px;font-weight:600}
-    .empty {padding:12px;font-size:12px;color:var(--muted)}
-    @media (max-width:500px) { :host {right:8px;top:64px} .panel {width:min(354px,calc(100vw - 16px));max-height:calc(100vh - 72px)} }
+    .link {border:0;background:transparent;color:var(--accent-text);padding:2px 1px;min-height:0;font-size:11.5px;font-weight:650}
+    .link:hover:not(:disabled) {background:transparent;text-decoration:underline}
+    .empty {padding:16px 12px;font-size:12px;color:var(--muted);text-align:center}
+    @media (max-width:500px) {
+      :host {right:8px;top:64px}
+      .panel {width:min(374px,calc(100vw - 16px));max-height:calc(100vh - 72px)}
+      @supports(height:100dvh) {.panel {max-height:calc(100dvh - 72px)}}
+    }
+    @media (prefers-reduced-motion:reduce) {button,.item {transition:none}}
   `;
   const ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/><circle cx="8" cy="7" r="2" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="2" fill="currentColor" stroke="none"/></svg>';
   const TPL = `
@@ -423,20 +498,24 @@
     <button class="launch" id="launch" aria-expanded="false" aria-controls="panel">${ICON} Filtri <span class="dot" id="dot"></span><span class="count" id="launchCount"></span></button>
     <section class="panel" id="panel" aria-label="Filtri video del canale" hidden>
       <header>
-        <div><div class="title">Filtri video</div><div class="sub" id="summary" aria-live="polite">In attesa dei video…</div></div>
-        <button class="icon" id="close" title="Chiudi pannello" aria-label="Chiudi pannello"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+        <div class="head-row">
+          <div class="head-symbol">${ICON}</div>
+          <div class="head-text"><div class="title">Filtri video</div><div class="sub" id="summary" aria-live="polite">In attesa dei video…</div></div>
+          <button class="icon" id="close" title="Chiudi pannello" aria-label="Chiudi pannello"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+        </div>
+        <progress class="meter" id="meter" value="0" max="1" aria-hidden="true"></progress>
       </header>
       <div class="body" id="body">
         <div class="section">
           <div class="label">Accesso <button class="link" id="reset">Azzera filtri</button></div>
-          <div class="seg" role="group" aria-label="Accesso ai video">
+          <div class="seg access-seg" role="group" aria-label="Accesso ai video">
             <button data-access="all" aria-pressed="true">Tutti <span class="count" id="allCount"></span></button>
             <button data-access="public" aria-pressed="false" title="Video senza badge riservato">Pubblici <span class="count" id="publicCount"></span></button>
             <button data-access="members" aria-pressed="false">Abbonati <span class="count" id="membersCount"></span></button>
           </div>
-          <div class="note">Riconoscimento abbonati tramite i badge di YouTube.</div>
+          <div class="note">Abbonati rilevati dai badge di YouTube.</div>
         </div>
-        <div class="section" style="margin-bottom:0">
+        <div class="section">
           <div class="label">Periodo</div>
           <div class="seg" role="group" aria-label="Tipo di periodo">
             <button data-mode="age" aria-pressed="true">Tempo trascorso</button>
@@ -477,7 +556,7 @@
       shadow.innerHTML = TPL;
       const $ = id => shadow.getElementById(id);
       ui = {shadow,launch:$('launch'),panel:$('panel'), dot:$('dot'), launchCount:$('launchCount'),
-        summary:$('summary'),body:$('body'),allCount:$('allCount'),publicCount:$('publicCount'),
+        summary:$('summary'),meter:$('meter'),body:$('body'),allCount:$('allCount'),publicCount:$('publicCount'),
         membersCount:$('membersCount'),periodNote:$('periodNote'),periodList:$('periodList'),
         notice:$('notice'),loadStatus:$('loadStatus'),loadMore:$('loadMore'),loadAll:$('loadAll')};
       shadow.addEventListener('click', onClick);
@@ -552,6 +631,8 @@
     if (!ui) return;
     const f = filterForMode(), active = settings.access!=='all' || activeDateFilter(f);
     ui.summary.textContent=stats.total ? stats.visible.toLocaleString('it-IT')+' di '+stats.total.toLocaleString('it-IT')+' video visibili' : 'In attesa dei video…';
+    ui.meter.max=Math.max(1,stats.total);
+    ui.meter.value=stats.visible;
     ui.dot.classList.toggle('on',active);
     ui.launchCount.textContent=stats.total ? stats.visible+'/'+stats.total : '';
     ui.allCount.textContent=stats.total;
@@ -560,8 +641,8 @@
     for (const b of ui.shadow.querySelectorAll('[data-access]')) b.setAttribute('aria-pressed',String(b.dataset.access===settings.access));
     for (const b of ui.shadow.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed',String(b.dataset.mode===settings.mode));
     ui.periodNote.textContent=settings.mode==='age'
-      ? 'Seleziona le fasce da mantenere, oppure usa «Solo» per isolarne una.'
-      : 'Gli anni derivati dalle date relative sono stimati: un video può appartenere a due annate possibili. I conteggi possono sovrapporsi.';
+      ? 'Spunta le fasce da mostrare. «Solo» ne isola una.'
+      : 'Se manca la data esatta, un video può rientrare in due annate. I conteggi possono sovrapporsi.';
     const defs=[...stats.buckets.values()].sort((a,b)=>a.group-b.group || a.order-b.order);
     const signature=JSON.stringify([settings.mode,defs.map(x=>[x.key,x.count])]);
     if(signature!==renderSignature) {
